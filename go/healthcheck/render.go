@@ -27,6 +27,11 @@ type subscriptionProvider struct {
 	File   string
 }
 
+type subscriptionProxy struct {
+	Tag string
+	URL string
+}
+
 type renderResult struct {
 	Tags        []string
 	NextPort    int
@@ -164,9 +169,9 @@ func loadProviders(directory string) []subscriptionProvider {
 	return providers
 }
 
-func fetchSubscription(ctx context.Context, rawURL, hwid, ua string) (string, error) {
+func fetchSubscription(ctx context.Context, rawURL, hwid, ua, proxy string) (string, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	if proxy := os.Getenv("SINGBOX_REFRESH_PROXY"); proxy != "" {
+	if proxy != "" {
 		proxyURL, err := url.Parse(proxy)
 		if err != nil {
 			return "", err
@@ -197,7 +202,7 @@ func fetchSubscription(ctx context.Context, rawURL, hwid, ua string) (string, er
 	return strings.TrimSpace(string(body)), nil
 }
 
-func fetchProvider(ctx context.Context, provider subscriptionProvider) (string, error) {
+func fetchProvider(ctx context.Context, provider subscriptionProvider, fallbackProxies []subscriptionProxy) (string, error) {
 	urls := []string{provider.URL}
 	if strings.Contains(provider.URL, "hynet-connect.com") {
 		urls = append(urls, strings.ReplaceAll(provider.URL, "hynet-connect.com", "hynet.cloud"))
@@ -209,10 +214,11 @@ func fetchProvider(ctx context.Context, provider subscriptionProvider) (string, 
 		attempts = 1
 	}
 	retryDelay := envDur("SUBSCRIPTION_RETRY_DELAY", time.Second)
+	directProxy := os.Getenv("SINGBOX_REFRESH_PROXY")
 	var lastErr error
 	for _, rawURL := range urls {
 		for attempt := 1; attempt <= attempts; attempt++ {
-			body, err := fetchSubscription(ctx, rawURL, provider.HWID, provider.UA)
+			body, err := fetchSubscription(ctx, rawURL, provider.HWID, provider.UA, directProxy)
 			if err == nil {
 				return body, nil
 			}
@@ -227,6 +233,20 @@ func fetchProvider(ctx context.Context, provider subscriptionProvider) (string, 
 			case <-ctx.Done():
 				return "", ctx.Err()
 			case <-time.After(delay):
+			}
+		}
+	}
+	for _, proxy := range fallbackProxies {
+		for _, rawURL := range urls {
+			body, err := fetchSubscription(ctx, rawURL, provider.HWID, provider.UA, proxy.URL)
+			if err == nil {
+				fmt.Fprintf(os.Stderr, "[fetch:%s] VPN fallback succeeded via %s\n", provider.Prefix, proxy.Tag)
+				return body, nil
+			}
+			lastErr = err
+			fmt.Fprintf(os.Stderr, "[fetch:%s] VPN fallback via %s failed: %v\n", provider.Prefix, proxy.Tag, err)
+			if ctx.Err() != nil {
+				return "", ctx.Err()
 			}
 		}
 	}
@@ -302,8 +322,72 @@ func appendProbeNode(config jsonObject, node jsonObject, providerTag string, ind
 	})
 }
 
-func mergeProvider(ctx context.Context, config jsonObject, provider subscriptionProvider, active []jsonObject, used map[string]bool, nextPort int) (renderResult, error) {
-	body, err := fetchProvider(ctx, provider)
+func subscriptionVPNProxies(portsPath, countriesPath string) []subscriptionProxy {
+	if !envBool("SINGBOX_REFRESH_VPN_FALLBACK", false) {
+		return nil
+	}
+	data, err := os.ReadFile(portsPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[fetch] VPN fallback unavailable: %v\n", err)
+		return nil
+	}
+	ports := map[string]int{}
+	if json.Unmarshal(data, &ports) != nil {
+		return nil
+	}
+	countries := map[string]string{}
+	if data, err = os.ReadFile(countriesPath); err == nil {
+		_ = json.Unmarshal(data, &countries)
+	}
+	ranking := map[string]RankEntry{}
+	if data, err = os.ReadFile(filepath.Join(envOr("STATE_DIR", "/tmp/healthcheck"), "ranking.json")); err == nil {
+		_ = json.Unmarshal(data, &ranking)
+	}
+	type candidate struct {
+		proxy   subscriptionProxy
+		latency int64
+		fresh   bool
+	}
+	cutoff := time.Now().Add(-envDur("RANK_STALE_AFTER", 25*time.Minute)).Unix()
+	candidates := []candidate{}
+	for tag, port := range ports {
+		if port <= 0 || strings.EqualFold(countries[tag], "RU") {
+			continue
+		}
+		entry := ranking[tag]
+		fresh := !entry.Failed && entry.LatencyMs > 0 && entry.UpdatedAt >= cutoff
+		candidates = append(candidates, candidate{
+			proxy:   subscriptionProxy{Tag: tag, URL: fmt.Sprintf("http://127.0.0.1:%d", port)},
+			latency: entry.LatencyMs,
+			fresh:   fresh,
+		})
+	}
+	sort.Slice(candidates, func(i, j int) bool {
+		a, b := candidates[i], candidates[j]
+		if a.fresh != b.fresh {
+			return a.fresh
+		}
+		if a.fresh && a.latency != b.latency {
+			return a.latency < b.latency
+		}
+		return a.proxy.Tag < b.proxy.Tag
+	})
+	limit := envInt("SUBSCRIPTION_VPN_FALLBACK_CANDIDATES", 5)
+	if limit <= 0 {
+		return nil
+	}
+	if len(candidates) > limit {
+		candidates = candidates[:limit]
+	}
+	result := make([]subscriptionProxy, 0, len(candidates))
+	for _, item := range candidates {
+		result = append(result, item.proxy)
+	}
+	return result
+}
+
+func mergeProvider(ctx context.Context, config jsonObject, provider subscriptionProvider, active []jsonObject, used map[string]bool, nextPort int, fallbackProxies []subscriptionProxy) (renderResult, error) {
+	body, err := fetchProvider(ctx, provider, fallbackProxies)
 	if err != nil {
 		return renderResult{}, err
 	}
@@ -650,6 +734,7 @@ func runRender(args []string) int {
 		fmt.Fprintln(os.Stderr, "render: no valid subscriptions configured")
 		return 1
 	}
+	fallbackProxies := subscriptionVPNProxies(*probePortsOut, *countriesOut)
 	only := splitProviderNames(*onlyValue)
 	drop := splitProviderNames(*dropValue)
 	active := activeOutbounds(*activeConfig)
@@ -669,7 +754,7 @@ func runRender(args []string) int {
 			result = carryProvider(config, provider, active, used, nextPort)
 			fmt.Fprintf(os.Stderr, "[merge:%s] not refetched -- kept %d node(s)\n", provider.Prefix, len(result.Tags))
 		} else {
-			result, err = mergeProvider(context.Background(), config, provider, active, used, nextPort)
+			result, err = mergeProvider(context.Background(), config, provider, active, used, nextPort, fallbackProxies)
 			if err != nil {
 				failed = append(failed, provider.Prefix)
 				result = carryProvider(config, provider, active, used, nextPort)

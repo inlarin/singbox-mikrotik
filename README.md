@@ -62,6 +62,7 @@ cannot run containers at all — per the docs the Container package exists only 
 | `CLASH_SECRET` | *(required)* | Bearer token for Clash API. |
 | `SUBSCRIPTION_FETCH_ATTEMPTS` | `3` | Fetch attempts per subscription URL before the provider fails and keeps its last known good nodes. |
 | `SUBSCRIPTION_RETRY_DELAY` | `1s` | Initial delay between fetch attempts; doubles on each retry (Go duration syntax). |
+| `SUBSCRIPTION_VPN_FALLBACK_CANDIDATES` | `5` | After direct attempts fail while TUN is running, try this many fresh ranked non-RU outbounds through their probe ports, one attempt each; `0` disables VPN fallback. |
 | `SUBSCRIPTION_1` … `SUBSCRIPTION_5` | at least one required | Up to five equal subscriptions. Empty variables are skipped; the provider is identified by URL. |
 | `HW_ID_1` … `HW_ID_5` | *(empty)* | HWID for the matching subscription. Empty is fully supported: no `x-hwid` header is sent. |
 | `UA_1` … `UA_5` | `ClashforAndroid/2.5.12` for №1, `sing-box` for the rest | Optional User-Agent override for a particular panel. |
@@ -486,7 +487,7 @@ The sharp edges an operator (or an automated agent) hits in practice.
 
 Every `sub1…sub5` refreshes independently with its own URL, UA and optional HWID, including the `hynet-connect.com`/`hynet.cloud` mirror when applicable. The converter rejects HTML error pages. A failed provider keeps nodes from the current running config while all other pools update. There are no manual fallback URIs.
 
-Before sing-box starts, fetches use the ordinary container default route. While the TUN is active, the Go HTTP client uses the loopback HTTP inbound `refresh-direct` at `127.0.0.1:7899`, statically routed to the `direct` outbound. `route.auto_detect_interface=true` binds that egress to veth and prevents a TUN loop. Thus subscription updates do not depend on a working VPN exit and need no host mount.
+Before sing-box starts, fetches use the ordinary container default route. While the TUN is active, the Go HTTP client first uses the loopback HTTP inbound `refresh-direct` at `127.0.0.1:7899`, statically routed to the `direct` outbound. If a provider still fails after direct retries, refresh tries up to `SUBSCRIPTION_VPN_FALLBACK_CANDIDATES` fresh ranked non-RU outbounds through their existing probe ports, one attempt each, without changing `select.now`. `route.auto_detect_interface=true` binds direct egress to veth and prevents a TUN loop. Startup uses direct fetch only; a later refresh while TUN is running can recover a provider blocked on the direct path.
 
 Monitor `/tmp/config.json`, `/tmp/sub-refresh.log`, `df /tmp` and process memory, not just `select.now`. The maintenance loop trims `sing-box.log`, `healthcheck.log` and `sub-refresh.log` to the last 500 lines hourly and reports config age, tmpfs and RSS.
 

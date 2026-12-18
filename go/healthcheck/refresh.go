@@ -151,6 +151,7 @@ func runRefresh(args []string) int {
 	running := singBoxPIDs() != ""
 	if running {
 		_ = os.Setenv("SINGBOX_REFRESH_PROXY", "http://127.0.0.1:7899")
+		_ = os.Setenv("SINGBOX_REFRESH_VPN_FALLBACK", "1")
 	}
 	renderArgs := []string{
 		"--subscriptions-dir", *subscriptionsDir,

@@ -62,6 +62,7 @@ Runtime полностью на Go: Python, curl, jq, gcompat и полный ip
 | `CLASH_SECRET` | *(обязательная)* | Bearer-токен Clash API. |
 | `SUBSCRIPTION_FETCH_ATTEMPTS` | `3` | Попытки загрузки каждого URL подписки, после которых провайдер сохраняет последние рабочие серверы. |
 | `SUBSCRIPTION_RETRY_DELAY` | `1s` | Начальная пауза между попытками; удваивается при каждом retry (Go duration). |
+| `SUBSCRIPTION_VPN_FALLBACK_CANDIDATES` | `5` | Если direct-попытки не удались при активном TUN, перебрать столько свежих ranked non-RU outbounds через probe ports, по одной попытке; `0` отключает VPN-fallback. |
 | `SUBSCRIPTION_1` … `SUBSCRIPTION_5` | хотя бы одна обязательна | До пяти равноправных подписок. Пустые переменные пропускаются, оператор определяется по URL. |
 | `HW_ID_1` … `HW_ID_5` | *(пусто)* | HWID соответствующей подписки. Пустое значение штатно: заголовок `x-hwid` не отправляется. |
 | `UA_1` … `UA_5` | `ClashforAndroid/2.5.12` для №1, `sing-box` для остальных | Необязательный User-Agent для конкретной панели. |
@@ -487,7 +488,7 @@ UPX включён по умолчанию. Для несжатой отладо
 
 Каждый `sub1…sub5` обновляется независимо с собственными URL, UA и необязательным HWID. Для `hynet-connect.com`/`hynet.cloud` автоматически пробуется зеркало. Конвертер отклоняет HTML-заглушки, при сбое одного провайдера сохраняются его узлы из текущего рабочего конфига, остальные пулы обновляются. Ручных fallback-ссылок нет.
 
-До старта sing-box fetch идёт через обычный default route контейнера. При активном TUN Go HTTP client использует localhost HTTP-inbound `refresh-direct` на `127.0.0.1:7899`, статически направленный в `direct` outbound. `route.auto_detect_interface=true` привязывает исходящие соединения к veth и исключает кольцо через TUN. Поэтому обновление не зависит от живого VPN-выхода и не требует host mount.
+До старта sing-box fetch идёт через обычный default route контейнера. При активном TUN Go HTTP client сначала использует localhost HTTP-inbound `refresh-direct` на `127.0.0.1:7899`, статически направленный в `direct` outbound. Если провайдер остаётся недоступен после direct retry, refresh перебирает до `SUBSCRIPTION_VPN_FALLBACK_CANDIDATES` свежих ranked non-RU outbounds через существующие probe ports, по одной попытке и без изменения `select.now`. `route.auto_detect_interface=true` привязывает direct egress к veth и исключает кольцо через TUN. При startup доступен только direct fetch; последующий refresh при активном TUN может восстановить провайдера, заблокированного на direct-пути.
 
 Контролировать нужно `/tmp/config.json`, `/tmp/sub-refresh.log`, `df /tmp` и память процессов, а не только `select.now`. Maintenance-loop раз в час оставляет последние 500 строк в `sing-box.log`, `healthcheck.log` и `sub-refresh.log`, выводит возраст конфига, tmpfs и RSS.
 
