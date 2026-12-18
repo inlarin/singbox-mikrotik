@@ -309,7 +309,8 @@ func (d *Daemon) closeFailoverConnections(exitTag string) {
 	}
 	closed := 0
 	for _, conn := range snapshot.Connections {
-		if conn.ID == "" || conn.Metadata.Type != "tun" {
+		isTUN := conn.Metadata.Type == "tun" || strings.HasPrefix(conn.Metadata.Type, "tun/")
+		if conn.ID == "" || !isTUN {
 			continue
 		}
 		usesExit := false
