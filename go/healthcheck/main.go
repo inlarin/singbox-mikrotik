@@ -270,18 +270,23 @@ func (d *Daemon) clashDELETE(path string) error {
 	return nil
 }
 
+type clashConnection struct {
+	ID       string   `json:"id"`
+	Chains   []string `json:"chains"`
+	Metadata struct {
+		Type string `json:"type"`
+	} `json:"metadata"`
+}
+
+type clashConnections struct {
+	Connections []clashConnection `json:"connections"`
+}
+
 // closeProbeConnections removes tracker entries left behind by failed probes.
 // The daemon runs probe batches serially, and probe inbounds are dedicated to
 // this daemon, so user TUN connections are never selected for cleanup.
 func (d *Daemon) closeProbeConnections() {
-	var snapshot struct {
-		Connections []struct {
-			ID       string `json:"id"`
-			Metadata struct {
-				Type string `json:"type"`
-			} `json:"metadata"`
-		} `json:"connections"`
-	}
+	var snapshot clashConnections
 	if err := d.clashGET("/connections", &snapshot); err != nil {
 		log.Printf("probe cleanup: list connections: %v", err)
 		return
@@ -294,6 +299,36 @@ func (d *Daemon) closeProbeConnections() {
 			log.Printf("probe cleanup: close %s: %v", conn.Metadata.Type, err)
 		}
 	}
+}
+
+func (d *Daemon) closeFailoverConnections(exitTag string) {
+	var snapshot clashConnections
+	if err := d.clashGET("/connections", &snapshot); err != nil {
+		log.Printf("failover cleanup: list connections: %v", err)
+		return
+	}
+	closed := 0
+	for _, conn := range snapshot.Connections {
+		if conn.ID == "" || conn.Metadata.Type != "tun" {
+			continue
+		}
+		usesExit := false
+		for _, chain := range conn.Chains {
+			if chain == exitTag {
+				usesExit = true
+				break
+			}
+		}
+		if !usesExit {
+			continue
+		}
+		if err := d.clashDELETE("/connections/" + url.PathEscape(conn.ID)); err != nil {
+			log.Printf("failover cleanup: close %s: %v", conn.ID, err)
+			continue
+		}
+		closed++
+	}
+	log.Printf("failover cleanup: closed %d tun connections on %s", closed, exitTag)
 }
 
 func excludedProtocol(tag string) bool {
@@ -737,6 +772,7 @@ func (d *Daemon) liveness(ctx context.Context) {
 		log.Printf("liveness: setPick: %v", err)
 		return
 	}
+	d.closeFailoverConnections(tag)
 	d.lastSwitch = time.Now()
 	d.candidate = ""
 	d.candidateN = 0

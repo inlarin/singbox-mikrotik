@@ -45,7 +45,7 @@ Runtime полностью на Go: Python, curl, jq, gcompat и полный ip
 | `TUN_ADDR` | `172.19.0.1` | IPv4-адрес TUN; в конфиг записывается `/30`. |
 | `TUN_MTU` | `1420` | MTU TUN. |
 | `SINGBOX_TUN_MULTI_QUEUE` | `1` | Multi-queue TUN на стеке sing-tun 1.15 для масштабирования по ядрам. Требует новый stack; для legacy `system` установить `0`. |
-| `INTERRUPT_EXIST_CONNECTIONS` | `0` | `0` сохраняет установленные inbound-соединения при смене сервера; `1` разрывает их. |
+| `INTERRUPT_EXIST_CONNECTIONS` | `0` | `0` сохраняет установленные inbound-соединения при смене сервера; `1` разрывает их. Независимо от этого после liveness-failover демон закрывает только TUN-соединения отказавшего exit; `pinBest` соединения не разрывает. |
 | `UDP_NAT_MAX` | `0` | Максимум UDP NAT-сессий; `0` — авто. На слабых платах используй `4096`. |
 | `LOG_LEVEL` | `warn` | Уровень логов sing-box; `info`/`debug` только временно. |
 | `SINGBOX_DNS_OPTIMISTIC` | *(пусто)* | TTL optimistic DNS cache, например `10m`. Пусто — выключен. |
@@ -431,7 +431,7 @@ curl -H "Authorization: Bearer $CLASH_SECRET" \
 
 **Failover и real-data probing:**
 
-В контейнере поднимается sidecar healthcheck-демон (Go, дочерний процесс `entrypoint.sh`), дополняющий встроенный sing-box urltest. Sing-box urltest пробит HEAD `/generate_204` — это ловит «сервер недоступен», но обманывается серверами которые проходят TLS handshake и потом молча дропают application-data. Демон закрывает эту дырку, **не трогая user-трафик**.
+В контейнере поднимается sidecar healthcheck-демон (Go, дочерний процесс `entrypoint.sh`), дополняющий встроенный sing-box urltest. Sing-box urltest пробит HEAD `/generate_204` — это ловит «сервер недоступен», но обманывается серверами которые проходят TLS handshake и потом молча дропают application-data. Демон выполняет real-data пробы, не затрагивая user-трафик.
 
 **Как устроен probe.** Конвертер генерит по одному localhost-only HTTP-proxy inbound на каждый non-excluded outbound (порт `7900 + N`), каждый статически роутится в свой outbound через sing-box route rule. Демон коннектится к `127.0.0.1:<port>` как HTTP-прокси и качает `LIVENESS_BYTES` с `LIVENESS_URL` — запрос идёт через нужный конкретный outbound. **`select.now` во время пробы не трогается**, user-трафик продолжает идти через то что выбрано пользователем или auto-pin'ом. Tag→port карта пишется в `/tmp/probe_ports.json` при каждом `sub-refresh`.
 
@@ -439,7 +439,7 @@ curl -H "Authorization: Bearer $CLASH_SECRET" \
 
 | Loop | Каденция | Что делает |
 |---|---|---|
-| Liveness | каждые `LIVENESS_INTERVAL` (30 с) | Резолвит `select.now` (рекурсивно проходя `urltest-*` группы), пробит этот конкретный outbound через выделенный probe-port и обновляет его запись в рейтинге. Real-data загрузка — partial response = fail. После `FAIL_THRESHOLD` (2) подряд fail'ов заново измеряет до `FAILOVER_CANDIDATES` лучших альтернатив и переключается на быстрейшую живую по свежим результатам. После `ROTATIONS_BEFORE_FORCE_SWEEP` (3) ротаций без успеха → форсированный полный sweep. |
+| Liveness | каждые `LIVENESS_INTERVAL` (30 с) | Резолвит `select.now` (рекурсивно проходя `urltest-*` группы), пробит этот конкретный outbound через выделенный probe-port и обновляет его запись в рейтинге. Real-data загрузка — partial response = fail. После `FAIL_THRESHOLD` (2) подряд fail'ов заново измеряет до `FAILOVER_CANDIDATES` лучших альтернатив и переключается на быстрейшую живую по свежим результатам. После успешной аварийной ротации закрывает только TUN-соединения, чья цепочка содержит отказавший exit; при `pinBest` по скорости этого не делает. После `ROTATIONS_BEFORE_FORCE_SWEEP` (3) ротаций без успеха → форсированный полный sweep. |
 | Ranking sweep | каждые `RANK_INTERVAL` (10 мин) | Пробит каждый outbound через его probe-port, до 4 параллельно. RU исключается по `/tmp/probe_countries.json`. Каждый результат сразу пишется в `/tmp/healthcheck/ranking.json`; старше `RANK_STALE_AFTER` игнорируется. **`select.now` во время измерений не переключается**. |
 | Auto-pin | после первых проб и каждого sweep'а | `select.now` ← быстрейший живой сервер. Обычное улучшение ≥15% подтверждается `IMPROVE_CONFIRMATIONS` раз и только после `MIN_SWITCH_INTERVAL`. Улучшение ≥`SEVERE_IMPROVE_PCT` после свежего sweep обходит оба ограничения. Аварийная ротация немедленная и использует свежие замеры кандидатов. При `AUTO_PIN=0` ручной выбор не меняется. |
 

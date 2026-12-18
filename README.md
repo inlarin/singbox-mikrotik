@@ -45,7 +45,7 @@ cannot run containers at all — per the docs the Container package exists only 
 | `TUN_ADDR` | `172.19.0.1` | TUN IPv4 address; `/30` is emitted. |
 | `TUN_MTU` | `1420` | TUN MTU. |
 | `SINGBOX_TUN_MULTI_QUEUE` | `1` | Multi-queue TUN on the sing-tun 1.15 stack for multi-core scaling. Requires the new stack; set `0` for legacy `system`. |
-| `INTERRUPT_EXIST_CONNECTIONS` | `0` | `0` keeps established inbound connections when the selected server changes; `1` interrupts them. |
+| `INTERRUPT_EXIST_CONNECTIONS` | `0` | `0` keeps established inbound connections when the selected server changes; `1` interrupts them. Independently, after a liveness failover the daemon closes only TUN connections chained to the failed exit; `pinBest` leaves established connections intact. |
 | `UDP_NAT_MAX` | `0` | Maximum UDP NAT sessions; `0` lets sing-box choose. Use `4096` on memory-constrained boards. |
 | `LOG_LEVEL` | `warn` | sing-box log level; use `info`/`debug` only temporarily. |
 | `SINGBOX_DNS_OPTIMISTIC` | *(empty)* | Optimistic DNS cache timeout, e.g. `10m`. Empty disables it. |
@@ -430,7 +430,7 @@ curl -H "Authorization: Bearer $CLASH_SECRET" \
 
 **Failover and real-data probing:**
 
-The container ships a sidecar healthcheck daemon (Go, runs as a child of `entrypoint.sh`) that supplements sing-box's built-in urltest. Sing-box urltest probes HEAD `/generate_204` — that catches "server is unreachable" but is fooled by servers that pass TLS handshake then silently drop application data. The daemon fixes this without disrupting user traffic.
+The container ships a sidecar healthcheck daemon (Go, runs as a child of `entrypoint.sh`) that supplements sing-box's built-in urltest. Sing-box urltest probes HEAD `/generate_204` — that catches "server is unreachable" but is fooled by servers that pass TLS handshake then silently drop application data. The daemon performs real-data probes without disrupting user traffic.
 
 **How probing works.** The converter generates one localhost-only HTTP-proxy inbound per non-excluded outbound (port `7900 + N`), each statically routed to its corresponding outbound via a sing-box route rule. The daemon connects to `127.0.0.1:<port>` as an HTTP proxy and downloads `LIVENESS_BYTES` from `LIVENESS_URL` — the request goes through that specific outbound. **`select.now` is never touched during a probe**, so user traffic continues uninterrupted via whatever the user (or auto-pin) had selected. Tag→port map written to `/tmp/probe_ports.json` on each `sub-refresh`.
 
@@ -438,7 +438,7 @@ After each probe batch, the daemon closes any remaining `http/probe-*` connectio
 
 | Loop | Cadence | What it does |
 |---|---|---|
-| Liveness | every `LIVENESS_INTERVAL` (30 s) | Resolves `select.now` (recursing through `urltest-*` groups), probes that specific outbound via its dedicated port and refreshes its ranking entry. Real-data download — partial response = fail. After `FAIL_THRESHOLD` (2) consecutive failures, freshly measure up to `FAILOVER_CANDIDATES` best-ranked alternatives and rotate to the fastest live result. After `ROTATIONS_BEFORE_FORCE_SWEEP` (3) rotations w/o success → force a full sweep. |
+| Liveness | every `LIVENESS_INTERVAL` (30 s) | Resolves `select.now` (recursing through `urltest-*` groups), probes that specific outbound via its dedicated port and refreshes its ranking entry. Real-data download — partial response = fail. After `FAIL_THRESHOLD` (2) consecutive failures, freshly measure up to `FAILOVER_CANDIDATES` best-ranked alternatives and rotate to the fastest live result. After a successful failure rotation, closes only TUN connections whose chain contains the failed exit; speed-based `pinBest` does not close user connections. After `ROTATIONS_BEFORE_FORCE_SWEEP` (3) rotations w/o success → force a full sweep. |
 | Ranking sweep | every `RANK_INTERVAL` (10 min) | Probes every outbound, up to 4 concurrently. RU is excluded via `/tmp/probe_countries.json`. Every result is persisted immediately; entries older than `RANK_STALE_AFTER` are ignored. **`select.now` is not changed during measurement**. |
 | Auto-pin | after the first probes and every sweep | `select.now` ← fastest alive server. An ordinary improvement ≥15% needs `IMPROVE_CONFIRMATIONS` confirmations and `MIN_SWITCH_INTERVAL` dwell. An improvement ≥`SEVERE_IMPROVE_PCT` bypasses both after the fresh sweep. Failure rotation is immediate and uses fresh candidate measurements. `AUTO_PIN=0` preserves manual selection. |
 
