@@ -204,13 +204,31 @@ func fetchProvider(ctx context.Context, provider subscriptionProvider) (string, 
 	} else if strings.Contains(provider.URL, "hynet.cloud") {
 		urls = append(urls, strings.ReplaceAll(provider.URL, "hynet.cloud", "hynet-connect.com"))
 	}
+	attempts := envInt("SUBSCRIPTION_FETCH_ATTEMPTS", 3)
+	if attempts < 1 {
+		attempts = 1
+	}
+	retryDelay := envDur("SUBSCRIPTION_RETRY_DELAY", time.Second)
 	var lastErr error
 	for _, rawURL := range urls {
-		body, err := fetchSubscription(ctx, rawURL, provider.HWID, provider.UA)
-		if err == nil {
-			return body, nil
+		for attempt := 1; attempt <= attempts; attempt++ {
+			body, err := fetchSubscription(ctx, rawURL, provider.HWID, provider.UA)
+			if err == nil {
+				return body, nil
+			}
+			lastErr = err
+			if attempt == attempts {
+				break
+			}
+			delay := retryDelay * time.Duration(1<<(attempt-1))
+			fmt.Fprintf(os.Stderr, "[fetch:%s] attempt %d/%d failed: %v -- retry in %s\n",
+				provider.Prefix, attempt, attempts, err, delay)
+			select {
+			case <-ctx.Done():
+				return "", ctx.Err()
+			case <-time.After(delay):
+			}
 		}
-		lastErr = err
 	}
 	return "", lastErr
 }

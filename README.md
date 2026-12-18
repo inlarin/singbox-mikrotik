@@ -60,6 +60,8 @@ cannot run containers at all — per the docs the Container package exists only 
 | `SINGBOX_TUN_STACK` | `none` | Omit `stack` to use sing-tun's own 1.15 stack. `system` is the legacy kernel option; gVisor tags are deliberately not built. |
 | `CLASH_ADDR` | `172.20.0.2:9090` | Clash API listen address, restricted to the isolated veth rather than `0.0.0.0`. |
 | `CLASH_SECRET` | *(required)* | Bearer token for Clash API. |
+| `SUBSCRIPTION_FETCH_ATTEMPTS` | `3` | Fetch attempts per subscription URL before the provider fails and keeps its last known good nodes. |
+| `SUBSCRIPTION_RETRY_DELAY` | `1s` | Initial delay between fetch attempts; doubles on each retry (Go duration syntax). |
 | `SUBSCRIPTION_1` … `SUBSCRIPTION_5` | at least one required | Up to five equal subscriptions. Empty variables are skipped; the provider is identified by URL. |
 | `HW_ID_1` … `HW_ID_5` | *(empty)* | HWID for the matching subscription. Empty is fully supported: no `x-hwid` header is sent. |
 | `UA_1` … `UA_5` | `ClashforAndroid/2.5.12` for №1, `sing-box` for the rest | Optional User-Agent override for a particular panel. |
