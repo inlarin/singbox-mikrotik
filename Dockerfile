@@ -53,10 +53,10 @@ COPY --chmod=0755 scripts/sub-refresh.sh /usr/local/bin/sub-refresh.sh
 
 ENV REFRESH_INTERVAL=86400 \
     SINGBOX_TUN_NAME=opkgtun0 \
-    SINGBOX_TUN_STACK=none \
+    SINGBOX_TUN_STACK=system \
     TUN_ADDR=172.19.0.1 \
     TUN_MTU=1420 \
-    SINGBOX_TUN_MULTI_QUEUE=1 \
+    SINGBOX_TUN_MULTI_QUEUE=0 \
     INTERRUPT_EXIST_CONNECTIONS=0 \
     UDP_NAT_MAX=0 \
     LOG_LEVEL=warn \

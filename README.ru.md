@@ -44,7 +44,7 @@ Runtime полностью на Go: Python, curl, jq, gcompat и полный ip
 | `SINGBOX_TUN_NAME` | `opkgtun0` | Имя TUN-интерфейса в netns контейнера. |
 | `TUN_ADDR` | `172.19.0.1` | IPv4-адрес TUN; в конфиг записывается `/30`. |
 | `TUN_MTU` | `1420` | MTU TUN. |
-| `SINGBOX_TUN_MULTI_QUEUE` | `1` | Multi-queue TUN на стеке sing-tun 1.15 для масштабирования по ядрам. Требует новый stack; для legacy `system` установить `0`. |
+| `SINGBOX_TUN_MULTI_QUEUE` | `0` | Multi-queue требует стек sing-tun 1.15. Для stable 1.14 и legacy `system` оставляй `0`. |
 | `INTERRUPT_EXIST_CONNECTIONS` | `0` | `0` сохраняет установленные inbound-соединения при смене сервера; `1` разрывает их. Независимо от этого после liveness-failover демон закрывает только TUN-соединения отказавшего exit; `pinBest` соединения не разрывает. |
 | `UDP_NAT_MAX` | `0` | Максимум UDP NAT-сессий; `0` — авто. На слабых платах используй `4096`. |
 | `LOG_LEVEL` | `warn` | Уровень логов sing-box; `info`/`debug` только временно. |
@@ -57,7 +57,7 @@ Runtime полностью на Go: Python, curl, jq, gcompat и полный ip
 | `SINGBOX_DASHBOARD_PATH` | `/tmp/dashboard` | Каталог загрузки dashboard на tmpfs. |
 | `SINGBOX_DASHBOARD_UPDATE_INTERVAL` | `7d` | Интервал обновления dashboard. |
 | `PROBE_REAL_DATA` | `0` | `1` добавляет `healthcheck probe` проверку текущего выхода реальной загрузкой. Для произвольной проверки используй `--url <URL>` и `--bytes <N>`; `--bytes -1` принимает любой размер. |
-| `SINGBOX_TUN_STACK` | `none` | Опустить `stack` и использовать собственный стек sing-tun 1.15. `system` — legacy kernel-вариант; gVisor-теги намеренно не собираются. |
+| `SINGBOX_TUN_STACK` | `system` | Legacy kernel-вариант для stable 1.14. `none` выбирает собственный стек sing-tun 1.15; gVisor-теги намеренно не собираются. |
 | `CLASH_ADDR` | `172.20.0.2:9090` | listen-адрес Clash API только на изолированном veth, не `0.0.0.0`. |
 | `CLASH_SECRET` | *(обязательная)* | Bearer-токен Clash API. |
 | `SUBSCRIPTION_FETCH_ATTEMPTS` | `3` | Попытки загрузки каждого URL подписки, после которых провайдер сохраняет последние рабочие серверы. |

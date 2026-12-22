@@ -44,7 +44,7 @@ cannot run containers at all — per the docs the Container package exists only 
 | `SINGBOX_TUN_NAME` | `opkgtun0` | TUN interface name inside the container netns. |
 | `TUN_ADDR` | `172.19.0.1` | TUN IPv4 address; `/30` is emitted. |
 | `TUN_MTU` | `1420` | TUN MTU. |
-| `SINGBOX_TUN_MULTI_QUEUE` | `1` | Multi-queue TUN on the sing-tun 1.15 stack for multi-core scaling. Requires the new stack; set `0` for legacy `system`. |
+| `SINGBOX_TUN_MULTI_QUEUE` | `0` | Multi-queue requires the sing-tun 1.15 stack. Keep `0` for stable 1.14 and legacy `system`. |
 | `INTERRUPT_EXIST_CONNECTIONS` | `0` | `0` keeps established inbound connections when the selected server changes; `1` interrupts them. Independently, after a liveness failover the daemon closes only TUN connections chained to the failed exit; `pinBest` leaves established connections intact. |
 | `UDP_NAT_MAX` | `0` | Maximum UDP NAT sessions; `0` lets sing-box choose. Use `4096` on memory-constrained boards. |
 | `LOG_LEVEL` | `warn` | sing-box log level; use `info`/`debug` only temporarily. |
@@ -57,7 +57,7 @@ cannot run containers at all — per the docs the Container package exists only 
 | `SINGBOX_DASHBOARD_PATH` | `/tmp/dashboard` | Dashboard download directory on tmpfs. |
 | `SINGBOX_DASHBOARD_UPDATE_INTERVAL` | `7d` | Dashboard update interval. |
 | `PROBE_REAL_DATA` | `0` | `1` makes `healthcheck probe` test the current outbound with real data in addition to Clash API. Use `--url <URL>` and `--bytes <N>` for custom checks; `--bytes -1` accepts any response size. |
-| `SINGBOX_TUN_STACK` | `none` | Omit `stack` to use sing-tun's own 1.15 stack. `system` is the legacy kernel option; gVisor tags are deliberately not built. |
+| `SINGBOX_TUN_STACK` | `system` | Legacy kernel stack for stable 1.14. `none` selects sing-tun's own 1.15 stack; gVisor tags are deliberately not built. |
 | `CLASH_ADDR` | `172.20.0.2:9090` | Clash API listen address, restricted to the isolated veth rather than `0.0.0.0`. |
 | `CLASH_SECRET` | *(required)* | Bearer token for Clash API. |
 | `SUBSCRIPTION_FETCH_ATTEMPTS` | `3` | Fetch attempts per subscription URL before the provider fails and keeps its last known good nodes. |
