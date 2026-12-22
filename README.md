@@ -51,7 +51,7 @@ cannot run containers at all — per the docs the Container package exists only 
 | `SINGBOX_DNS_OPTIMISTIC` | *(empty)* | Optimistic DNS cache timeout, e.g. `10m`. Empty disables it. |
 | `SINGBOX_DNS_TIMEOUT` | *(empty)* | Optional DNS query timeout, e.g. `5s`. |
 | `SINGBOX_DNS_CACHE_CAPACITY` | `2048` | DNS LRU capacity; minimum accepted value is 1024. |
-| `SINGBOX_CACHE_BUFFER_SIZE` | `256KB` | Cache-file write buffer. |
+| `SINGBOX_CACHE_BUFFER_SIZE` | *(empty)* | Cache-file write buffer, for example `256KB` on sing-box 1.15. Empty omits `buffer_size` for 1.14 compatibility. |
 | `SINGBOX_API_ENABLED` | `0` | `1` enables native sing-box API and dashboard. Keep restricted by secret and firewall. |
 | `SINGBOX_API_LISTEN` / `SINGBOX_API_PORT` | `172.20.0.2` / `9091` | Native API listen address/port. |
 | `SINGBOX_DASHBOARD_PATH` | `/tmp/dashboard` | Dashboard download directory on tmpfs. |

@@ -51,7 +51,7 @@ Runtime полностью на Go: Python, curl, jq, gcompat и полный ip
 | `SINGBOX_DNS_OPTIMISTIC` | *(пусто)* | TTL optimistic DNS cache, например `10m`. Пусто — выключен. |
 | `SINGBOX_DNS_TIMEOUT` | *(пусто)* | Необязательный таймаут DNS-запроса, например `5s`. |
 | `SINGBOX_DNS_CACHE_CAPACITY` | `2048` | Ёмкость DNS LRU; минимум 1024. |
-| `SINGBOX_CACHE_BUFFER_SIZE` | `256KB` | Буфер записи cache-file. |
+| `SINGBOX_CACHE_BUFFER_SIZE` | *(пусто)* | Буфер записи cache-file, например `256KB` для sing-box 1.15. Пустое значение не добавляет `buffer_size` для совместимости с 1.14. |
 | `SINGBOX_API_ENABLED` | `0` | `1` включает нативную sing-box API и dashboard. Только с секретом и ограничением firewall. |
 | `SINGBOX_API_LISTEN` / `SINGBOX_API_PORT` | `172.20.0.2` / `9091` | Адрес и порт нативной API. |
 | `SINGBOX_DASHBOARD_PATH` | `/tmp/dashboard` | Каталог загрузки dashboard на tmpfs. |
