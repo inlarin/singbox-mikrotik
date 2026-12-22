@@ -234,7 +234,7 @@ The container keeps the fixed `root-dir=<storage>/containers/singbox` and `remot
 | Native dashboard | optional | disabled | disabled |
 | Swap | disabled | disabled | disabled |
 
-The new sing-tun stack, `multi_queue=1`, DNS cache `2048`, and a `256KB` cache buffer were verified on RB4011 with RouterOS 7.25 and sing-box 1.14.10 on 2026-12-23 using real-data probes and an HTTPS download through TUN. Legacy `system` is incompatible with multi-queue.
+The legacy `system` stack with `multi_queue=0` was verified on RB4011 with RouterOS 7.25 and sing-box 1.14.10 on 2026-12-23 using real-data probes and an HTTPS download through TUN. Multi-queue requires the sing-tun 1.15 stack.
 
 Use `restart-policy=on-failure`, `restart-max-count=5`, `restart-interval=5m` and the native `healthcheck probe` command. `stop-on-unhealthy` should remain disabled until a temporary WAN outage has been shown not to stop the container unnecessarily. Keep the `container` log topic on a memory or remote-syslog action, not on a disk action.
 

@@ -234,7 +234,7 @@ docker buildx imagetools inspect ghcr.io/inlarin/singbox-mikrotik:armv7
 | Нативная dashboard | опционально | выключена | выключена |
 | Swap | выключен | выключен | выключен |
 
-На RB4011 с RouterOS 7.25 и sing-box 1.14.10 проверены новый sing-tun stack, `multi_queue=1`, DNS cache `2048` и буфер `256KB` (2026-12-23, real-data probe и HTTPS-загрузка через TUN). Legacy `system` несовместим с multi-queue.
+На RB4011 с RouterOS 7.25 и sing-box 1.14.10 проверены legacy `system` stack и `multi_queue=0` (2026-12-23, real-data probe и HTTPS-загрузка через TUN). Multi-queue требует стек sing-tun 1.15.
 
 Используй `restart-policy=on-failure`, `restart-max-count=5`, `restart-interval=5m` и нативную `healthcheck probe`. `stop-on-unhealthy` пока не включай: временный WAN-сбой не должен без нужды останавливать контейнер. Topic `container` направляй в memory или remote-syslog, а не в disk action.
 
