@@ -71,6 +71,7 @@ Runtime полностью на Go: Python, curl, jq, gcompat и полный ip
 | `SINGBOX_GEOIP_TIMEOUT` | `5s` | Таймаут одного запроса к GeoIP-провайдеру. |
 | `SINGBOX_GEOIP_CONCURRENCY` | `4` | Число параллельных GeoIP-запросов при генерации конфигурации. |
 | `SINGBOX_UTLS_FINGERPRINT` | `chrome` | Нормализация uTLS fingerprint из подписок, которые новые версии sing-box отклоняют. |
+| `SINGBOX_TLS_FRAGMENT_TAGS` | *(пусто)* | Точечная фрагментация TLS ClientHello: `tag:method` через запятую, методы `segment`, `disorder`, `record`. Отсутствующие узлы и узлы без TLS пропускаются с предупреждением. |
 | `EXCLUDE_AUTO_CC` | `RU` | Список country-кодов через запятую, исключаемых из `urltest-all` авто-пика И из probe-pool демона. Серверы остаются доступными вручную через Clash API / MetaCubeXD. Пустая строка отключает фильтр. |
 | `HEALTHCHECK_ENABLED` | `1` | Запускать ли real-data healthcheck-демон. `0` отключает, остаётся только встроенный sing-box urltest (HEAD-probe, обманывается серверами с handshake-OK / data-reset). |
 | `LIVENESS_URL` | `https://speed.cloudflare.com/__down?bytes=100000` | URL real-data probe — должен отдавать ровно `LIVENESS_BYTES`. Демон считает байты; partial = fail. |

@@ -655,6 +655,45 @@ func writeJSONAtomic(path string, value any, mode os.FileMode) error {
 	return os.Rename(temporary, path)
 }
 
+func applyTLSFragmentOverrides(config jsonObject, value string) error {
+	for _, item := range strings.Split(value, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		tag, method, ok := strings.Cut(item, ":")
+		tag = strings.TrimSpace(tag)
+		method = strings.ToLower(strings.TrimSpace(method))
+		if !ok || tag == "" {
+			return fmt.Errorf("invalid TLS fragment override %q: expected tag:method", item)
+		}
+		switch method {
+		case "segment", "disorder", "record":
+		default:
+			return fmt.Errorf("invalid TLS fragment method %q for %s", method, tag)
+		}
+		found := false
+		for _, item := range arrayValue(config["outbounds"]) {
+			outbound := objectValue(item)
+			if textValue(outbound["tag"]) != tag {
+				continue
+			}
+			found = true
+			tls := objectValue(outbound["tls"])
+			if !boolValue(tls["enabled"]) {
+				fmt.Fprintf(os.Stderr, "[merge] TLS fragment %s skipped for %s: TLS is disabled\n", method, tag)
+				break
+			}
+			tls["fragment"] = method
+			break
+		}
+		if !found {
+			fmt.Fprintf(os.Stderr, "[merge] TLS fragment %s skipped: outbound %s not found\n", method, tag)
+		}
+	}
+	return nil
+}
+
 func updateSelector(config jsonObject, tags []string, countries map[string]string) {
 	for _, item := range arrayValue(config["outbounds"]) {
 		outbound := objectValue(item)
@@ -769,6 +808,10 @@ func runRender(args []string) int {
 	}
 	if len(allTags) == 0 {
 		fmt.Fprintln(os.Stderr, "render: no usable outbounds from any subscription")
+		return 1
+	}
+	if err := applyTLSFragmentOverrides(config, os.Getenv("SINGBOX_TLS_FRAGMENT_TAGS")); err != nil {
+		fmt.Fprintln(os.Stderr, "render:", err)
 		return 1
 	}
 	countryCache := readCountryCache(*countryCachePath)

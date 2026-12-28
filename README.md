@@ -71,6 +71,7 @@ cannot run containers at all — per the docs the Container package exists only 
 | `SINGBOX_GEOIP_TIMEOUT` | `5s` | Timeout for each GeoIP provider request. |
 | `SINGBOX_GEOIP_CONCURRENCY` | `4` | Parallel GeoIP lookups during config rendering. |
 | `SINGBOX_UTLS_FINGERPRINT` | `chrome` | Normalises subscription-specific uTLS fingerprints rejected by newer sing-box versions. |
+| `SINGBOX_TLS_FRAGMENT_TAGS` | *(empty)* | Per-tag TLS ClientHello fragmentation as comma-separated `tag:method` entries; methods: `segment`, `disorder`, `record`. Missing tags and non-TLS outbounds are skipped with a warning. |
 | `EXCLUDE_AUTO_CC` | `RU` | Comma-separated country codes excluded from `urltest-all` auto-pick AND from the healthcheck daemon's probe pool. Servers stay selectable manually via Clash API / MetaCubeXD. Set empty to disable. |
 | `HEALTHCHECK_ENABLED` | `1` | Run the real-data healthcheck daemon. Set to `0` to disable and rely on sing-box's built-in urltest only (HEAD probe, fooled by handshake-OK/data-reset servers). |
 | `LIVENESS_URL` | `https://speed.cloudflare.com/__down?bytes=100000` | Real-data probe URL — must serve exactly `LIVENESS_BYTES`. Daemon counts the bytes downloaded; partial = fail. |
